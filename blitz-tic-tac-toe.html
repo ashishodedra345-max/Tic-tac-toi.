@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>BLITZ TIC TAC TOE</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;min-height:100vh;background:
+ radial-gradient(circle at top,#18204b,#070711 65%);
+ color:white;font-family:Arial,sans-serif;
+ display:flex;justify-content:center;align-items:center;
+ padding:15px;
+}
+.game{width:100%;max-width:480px;text-align:center}
+h1{
+ font-size:34px;letter-spacing:3px;
+ color:#00f3ff;text-shadow:0 0 15px #00f3ff;
+}
+.timer{font-size:38px;color:#ffd700;font-weight:bold}
+.bar{height:12px;background:#25253c;border-radius:20px;overflow:hidden;margin:10px 0}
+.fill{height:100%;width:100%;background:linear-gradient(90deg,#00f3ff,#ff007f)}
+.stats{display:flex;justify-content:space-around;margin:20px 0}
+.stat{background:#15152a;padding:12px;border-radius:12px;flex:1;margin:4px}
+.stat b{display:block;font-size:24px;color:#00f3ff;margin-top:5px}
+#turn{color:#ffd700;font-weight:bold;margin:15px}
+.board{
+ display:grid;grid-template-columns:repeat(3,1fr);
+ gap:9px;background:#17172c;padding:10px;
+ border:2px solid #00f3ff;border-radius:18px;
+ box-shadow:0 0 25px #00f3ff55;
+ aspect-ratio:1;
+}
+.cell{
+ background:#24243d;border:2px solid #373752;
+ border-radius:12px;font-size:clamp(45px,14vw,75px);
+ font-weight:bold;cursor:pointer;
+ display:flex;justify-content:center;align-items:center;
+ color:#00f3ff;transition:.15s;
+}
+.cell:active{transform:scale(.93)}
+.cell.o{color:#ff007f}
+.cell.win{background:#51451c;border-color:#ffd700}
+button,select,input{
+ font-size:15px;border:0;border-radius:10px;
+ padding:12px;margin:5px;cursor:pointer;
+}
+.action{background:#00d9e9;color:#07101c;font-weight:bold}
+.secondary{background:#292944;color:white}
+.danger{background:#ff007f;color:white}
+.overlay{
+ position:fixed;inset:0;background:#050510ed;
+ display:flex;align-items:center;justify-content:center;
+ padding:15px;z-index:5;
+}
+.panel{
+ width:100%;max-width:400px;background:#17172b;
+ border:2px solid #00f3ff;border-radius:22px;
+ padding:25px;text-align:center;
+ box-shadow:0 0 35px #00f3ff55;
+}
+.panel h1{font-size:30px}
+.panel input,.panel select{width:100%;background:#080817;color:white;border:1px solid #444}
+.panel button{width:100%;padding:15px;font-weight:bold}
+.hidden{display:none!important}
+#message{min-height:30px;color:#ffd700;font-weight:bold;margin:12px}
+.controls{margin-top:15px}
+.small{font-size:12px;color:#aaa}
+</style>
+</head>
+<body>
+
+<div class="game">
+<h1>BLITZ<br>TIC-TAC-TOE</h1>
+
+<div class="timer" id="timer">30</div>
+<div class="bar"><div class="fill" id="fill"></div></div>
+
+<div class="stats">
+ <div class="stat">SCORE<b id="score">0</b></div>
+ <div class="stat">HIGH SCORE<b id="high">0</b></div>
+</div>
+
+<div id="turn">PLAYER X TURN</div>
+
+<div class="board" id="board"></div>
+
+<div id="message">Ready to play!</div>
+
+<div class="stats">
+ <div class="stat">WINS<b id="wins">0</b></div>
+ <div class="stat">STREAK<b id="streak">0</b></div>
+ <div class="stat">BEST<b id="best">0</b></div>
+</div>
+
+<div class="controls">
+ <button class="action" onclick="pauseGame()">⏸ PAUSE</button>
+ <button class="danger" onclick="exitGame()">✕ EXIT</button>
+ <button class="secondary" onclick="newRound()">↻ NEW ROUND</button>
+</div>
+<p class="small">30 SECOND BLITZ CHALLENGE</p>
+</div>
+
+<!-- START MENU -->
+<div class="overlay" id="start">
+ <div class="panel">
+  <h1>BLITZ GAME</h1>
+  <p>30 seconds. Score maximum wins!</p>
+
+  <select id="mode">
+   <option value="ai">VS COMPUTER</option>
+   <option value="pvp">2 PLAYER MODE</option>
+  </select>
+
+  <select id="difficulty">
+   <option value="arcade">ARCADE</option>
+   <option value="nightmare">NIGHTMARE</option>
+  </select>
+
+  <input id="nameX" placeholder="Player X name">
+  <input id="nameO" placeholder="Player O name">
+
+  <button class="action" onclick="startGame()">START BLITZ</button>
+  <p class="small">Make 3 symbols in a row to win!</p>
+ </div>
+</div>
+
+<!-- PAUSE MENU -->
+<div class="overlay hidden" id="pause">
+ <div class="panel">
+  <h1>PAUSED</h1>
+  <p>Game is paused.</p>
+  <button class="action" onclick="resumeGame()">RESUME</button>
+  <button class="secondary" onclick="exitGame()">QUIT TO MENU</button>
+ </div>
+</div>
+
+<!-- END MENU -->
+<div class="overlay hidden" id="end">
+ <div class="panel">
+  <h1>TIME'S UP!</h1>
+  <p>Your final score</p>
+  <div class="timer" id="finalScore">0</div>
+  <p id="result"></p>
+  <button class="action" onclick="restartGame()">PLAY AGAIN</button>
+  <button class="secondary" onclick="exitGame()">MAIN MENU</button>
+ </div>
+</div>
+
+<script>
+"use strict";
+
+const $ = id => document.getElementById(id);
+
+const lines = [
+ [0,1,2],[3,4,5],[6,7,8],
+ [0,3,6],[1,4,7],[2,5,8],
+ [0,4,8],[2,4,6]
+];
+
+let board = Array(9).fill("");
+let turn = "X";
+let mode = "ai";
+let difficulty = "arcade";
+let running = false;
+let paused = false;
+let locked = false;
+let time = 30;
+let score = 0;
+let wins = 0;
+let streak = 0;
+let best = Number(localStorage.getItem("blitzBest") || 0);
+let high = Number(localStorage.getItem("blitzHigh") || 0);
+let timerInterval = null;
+let nextRound = null;
+let playerX = "PLAYER X";
+let playerO = "PLAYER O";
+
+$("high").textContent = high;
+$("best").textContent = best;
+
+const cells = [];
+
+for(let i=0;i<9;i++){
+ const cell = document.createElement("button");
+ cell.className = "cell";
+ cell.setAttribute("aria-label","Cell "+(i+1));
+ cell.addEventListener("click",()=>humanMove(i));
+ $("board").appendChild(cell);
+ cells.push(cell);
+}
+
+function draw(){
+ cells.forEach((cell,i)=>{
+  cell.textContent = board[i];
+  cell.className = "cell";
+  if(board[i]==="O") cell.classList.add("o");
+ });
+}
+
+function winner(b,p){
+ return lines.some(line=>line.every(i=>b[i]===p));
+}
+
+function available(b){
+ return b.map((v,i)=>v===""?i:-1).filter(i=>i!==-1);
+}
+
+function updateUI(){
+ $("score").textContent=score;
+ $("wins").textContent=wins;
+ $("streak").textContent=streak;
+ $("best").textContent=best;
+ $("high").textContent=high;
+
+ $("turn").textContent =
+ turn==="X" ? playerX+" TURN" : playerO+" TURN";
+}
+
+function newRound(){
+ if(!running || paused) return;
+ clearTimeout(nextRound);
+ board=Array(9).fill("");
+ turn="X";
+ locked=false;
+ $("message").textContent="New round! Play now.";
+ draw();
+ updateUI();
+}
+
+function humanMove(i){
+ if(!running || paused || locked || board[i]!=="") return;
+ if(mode==="ai" && turn==="O") return;
+ play(i);
+}
+
+function play(i){
+ if(board[i]!=="" || locked) return;
+
+ board[i]=turn;
+ draw();
+
+ if(winner(board,turn)){
+  locked=true;
+  for(const line of lines){
+   if(line.every(n=>board[n]===turn)){
+    line.forEach(n=>cells[n].classList.add("win"));
+    break;
+   }
+  }
+  roundWon(turn);
+  return;
+ }
+
+ if(available(board).length===0){
+  locked=true;
+  $("message").textContent="DRAW! Next round...";
+  setTimeout(newRound,650);
+  return;
+ }
+
+ turn=turn==="X"?"O":"X";
+ updateUI();
+
+ if(mode==="ai" && turn==="O"){
+  locked=true;
+  setTimeout(()=>{
+   if(!running || paused) return;
+   const move=aiMove();
+   locked=false;
+   if(move!==undefined) play(move);
+  },350);
+ }
+}
+
+function roundWon(p){
+ wins++;
+
+ if(mode==="ai"){
+  if(p==="X"){
+   score+=10;
+   streak++;
+   if(streak>best){
+    best=streak;
+    localStorage.setItem("blitzBest",best);
+   }
+   $("message").textContent="🔥 YOU WIN! +10 POINTS";
+  }else{
+   streak=0;
+   $("message").textContent="COMPUTER WINS!";
+  }
+ }else{
+  score+=10;
+  streak++;
+  $("message").textContent=(p==="X"?playerX:playerO)+" WINS!";
+ }
+
+ if(score>high){
+  high=score;
+  localStorage.setItem("blitzHigh",high);
+ }
+
+ updateUI();
+ $("high").textContent=high;
+
+ setTimeout(()=>{
+  if(running && !paused) newRound();
+ },900);
+}
+
+function aiMove(){
+ let moves=available(board);
+ if(!moves.length) return;
+
+ // Always take a winning move.
+ for(const i of moves){
+  let b=board.slice();
+  b[i]="O";
+  if(winner(b,"O")) return i;
+ }
+
+ // Block the opponent.
+ for(const i of moves){
+  let b=board.slice();
+  b[i]="X";
+  if(winner(b,"X")) return i;
+ }
+
+ if(difficulty==="nightmare"){
+  return bestMove(board,"O");
+ }
+
+ if(board[4]==="") return 4;
+
+ const corners=[0,2,6,8].filter(i=>board[i]==="");
+ if(corners.length && Math.random()<0.7){
+  return corners[Math.floor(Math.random()*corners.length)];
+ }
+
+ return moves[Math.floor(Math.random()*moves.length)];
+}
+
+function minimax(b,p){
+ if(winner(b,"O")) return 10;
+ if(winner(b,"X")) return -10;
+
+ let moves=available(b);
+ if(!moves.length) return 0;
+
+ if(p==="O"){
+  let best=-Infinity;
+  for(const i of moves){
+   b[i]="O";
+   best=Math.max(best,minimax(b,"X"));
+   b[i]="";
+  }
+  return best;
+ }else{
+  let best=Infinity;
+  for(const i of moves){
+   b[i]="X";
+   best=Math.min(best,minimax(b,"O"));
+   b[i]="";
+  }
+  return best;
+ }
+}
+
+function bestMove(b,p){
+ let moves=available(b);
+ let best=-Infinity;
+ let choice=moves[0];
+
+ for(const i of moves){
+  b[i]=p;
+  let value=minimax(b,"X");
+  b[i]="";
+  if(value>best){
+   best=value;
+   choice=i;
+  }
+ }
+ return choice;
+}
+
+function startGame(){
+ mode=$("mode").value;
+ difficulty=$("difficulty").value;
+
+ playerX=$("nameX").value.trim()||"PLAYER X";
+ playerO=mode==="ai"?"COMPUTER":$("nameO").value.trim()||"PLAYER O";
+
+ $("start").classList.add("hidden");
+ $("pause").classList.add("hidden");
+ $("end").classList.add("hidden");
+
+ score=0;
+ wins=0;
+ streak=0;
+ time=30;
+ running=true;
+ paused=false;
+
+ updateUI();
+ updateTimer();
+ newRound();
+
+ clearInterval(timerInterval);
+ timerInterval=setInterval(()=>{
+  if(!running || paused) return;
+  time--;
+  updateTimer();
+  if(time<=0) endGame();
+ },1000);
+}
+
+function updateTimer(){
+ $("timer").textContent=time;
+ $("fill").style.width=(time/30*100)+"%";
+ $("timer").style.color=time<=5?"#ff007f":"#ffd700";
+ $("fill").style.background=time<=5?"#ff007f":"linear-gradient(90deg,#00f3ff,#ff007f)";
+}
+
+function pauseGame(){
+ if(!running || paused) return;
+ paused=true;
+ clearTimeout(nextRound);
+ $("pause").classList.remove("hidden");
+}
+
+function resumeGame(){
+ if(!running) return;
+ paused=false;
+ $("pause").classList.add("hidden");
+ if(mode==="ai" && turn==="O" && locked){
+  setTimeout(()=>{
+   if(!running || paused) return;
+   locked=false;
+   const move=aiMove();
+   if(move!==undefined) play(move);
+  },300);
+ }
+}
+
+function endGame(){
+ running=false;
+ paused=false;
+ locked=true;
+ clearInterval(timerInterval);
+ clearTimeout(nextRound);
+
+ $("finalScore").textContent=score;
+ $("result").textContent="Wins: "+wins+" | Best streak: "+best;
+ $("end").classList.remove("hidden");
+}
+
+function restartGame(){
+ $("end").classList.add("hidden");
+ startGame();
+}
+
+function exitGame(){
+ running=false;
+ paused=false;
+ clearInterval(timerInterval);
+ clearTimeout(nextRound);
+ $("pause").classList.add("hidden");
+ $("end").classList.add("hidden");
+ $("start").classList.remove("hidden");
+ board=Array(9).fill("");
+ draw();
+}
+
+draw();
+updateUI();
+
+</script>
+</body>
+</html>
